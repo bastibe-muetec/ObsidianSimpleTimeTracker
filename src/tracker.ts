@@ -69,6 +69,8 @@ export async function loadAllTrackers(app: App, fileName: string): Promise<{ sec
 
 type GetFile = () => string;
 
+let focusSegmentNameBox = false;
+
 export function displayTracker(app: App, tracker: Tracker, element: HTMLElement, getFile: GetFile, getSectionInfo: () => MarkdownSectionInformation, settings: SimpleTimeTrackerSettings, component: MarkdownRenderChild): void {
 
     element.addClass("simple-time-tracker-container");
@@ -90,12 +92,17 @@ export function displayTracker(app: App, tracker: Tracker, element: HTMLElement,
     let newSegmentNameBox = new TextComponent(element)
         .setPlaceholder("Segment name");
     newSegmentNameBox.inputEl.addClass("simple-time-tracker-txt");
+    if (focusSegmentNameBox) {
+        focusSegmentNameBox = false;
+        setTimeout(() => newSegmentNameBox.inputEl.focus(), 0);
+    }
     newSegmentNameBox.inputEl.addEventListener("keydown", async (e: KeyboardEvent) => {
         if (e.key !== "Enter") return;
         if (running)
             endRunningEntry(tracker);
         startNewEntry(tracker, newSegmentNameBox.getValue());
         newSegmentNameBox.setValue("");
+        focusSegmentNameBox = true;
         await saveTracker(app, tracker, getFile(), getSectionInfo());
     });
 
