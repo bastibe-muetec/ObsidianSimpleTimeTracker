@@ -88,12 +88,14 @@ export function displayTracker(app: App, tracker: Tracker, element: HTMLElement,
         });
     btn.buttonEl.addClass("simple-time-tracker-btn");
     let newSegmentNameBox = new TextComponent(element)
-        .setPlaceholder("Segment name")
-        .setDisabled(running);
+        .setPlaceholder("Segment name");
     newSegmentNameBox.inputEl.addClass("simple-time-tracker-txt");
     newSegmentNameBox.inputEl.addEventListener("keydown", async (e: KeyboardEvent) => {
-        if (e.key !== "Enter" || running) return;
+        if (e.key !== "Enter") return;
+        if (running)
+            endRunningEntry(tracker);
         startNewEntry(tracker, newSegmentNameBox.getValue());
+        newSegmentNameBox.setValue("");
         await saveTracker(app, tracker, getFile(), getSectionInfo());
     });
 
