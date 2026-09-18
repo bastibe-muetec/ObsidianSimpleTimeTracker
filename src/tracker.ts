@@ -100,9 +100,11 @@ export function displayTracker(app: App, tracker: Tracker, element: HTMLElement,
         if (e.key !== "Enter") return;
         if (running)
             endRunningEntry(tracker);
-        startNewEntry(tracker, newSegmentNameBox.getValue());
+        if (!running || newSegmentNameBox.getValue()) {
+            startNewEntry(tracker, newSegmentNameBox.getValue());
+            focusSegmentNameBox = true;
+        }
         newSegmentNameBox.setValue("");
-        focusSegmentNameBox = true;
         await saveTracker(app, tracker, getFile(), getSectionInfo());
     });
 
