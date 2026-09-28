@@ -55,7 +55,13 @@
 .simple-time-tracker-table {
     width: 100%;
     margin-top: 20px;
+    table-layout: fixed;
 }
+
+.simple-time-tracker-table th:nth-child(2) { width: 70px; }
+.simple-time-tracker-table th:nth-child(3) { width: 70px; }
+.simple-time-tracker-table th:nth-child(4) { width: 95px; }
+.simple-time-tracker-table th:nth-child(5) { width: 80px; }
 
 .simple-time-tracker-table td,
 .simple-time-tracker-table th {
@@ -73,12 +79,13 @@
 }
 
 .simple-time-tracker-input {
-    max-width: 150px;
-    min-width: 100px;
+    width: 100%;
+    box-sizing: border-box;
 }
 
 .simple-time-tracker-table-buttons {
     text-align: right !important;
+    white-space: nowrap;
 }
 
 .simple-time-tracker-table tr:hover {
