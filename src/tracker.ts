@@ -206,6 +206,7 @@ export function displayTracker(app: App, tracker: Tracker, element: HTMLElement,
         new ButtonComponent(buttons)
             .setButtonText("Copy as CSV")
             .onClick(() => navigator.clipboard.writeText(createCsv(tracker, settings)));
+
     }
 
 
@@ -330,7 +331,7 @@ export function formatTimestamp(timestamp: string, settings: SimpleTimeTrackerSe
     return moment(timestamp).format(settings.timestampFormat);
 }
 
-export function formatDuration(totalTime: number, settings: SimpleTimeTrackerSettings): string {
+export function formatDuration(totalTime: number, settings: SimpleTimeTrackerSettings, showSeconds = false): string {
     let ret = "";
     let duration = moment.duration(totalTime);
     let hours = settings.fineGrainedDurations ? duration.hours() : Math.floor(duration.asHours());
@@ -341,7 +342,9 @@ export function formatDuration(totalTime: number, settings: SimpleTimeTrackerSet
             if (days > 0)
                 ret += days + ".";
         }
-        ret += `${hours.toString().padStart(2, "0")}:${duration.minutes().toString().padStart(2, "0")}:${duration.seconds().toString().padStart(2, "0")}`;
+        ret += `${hours.toString().padStart(2, "0")}:${duration.minutes().toString().padStart(2, "0")}`;
+        if (showSeconds)
+            ret += `:${duration.seconds().toString().padStart(2, "0")}`;
     } else {
         if (settings.fineGrainedDurations) {
             let years = Math.floor(duration.asYears());
@@ -354,9 +357,9 @@ export function formatDuration(totalTime: number, settings: SimpleTimeTrackerSet
         }
         if (hours > 0)
             ret += hours + "h ";
-        if (duration.minutes() > 0)
-            ret += duration.minutes() + "m ";
-        ret += duration.seconds() + "s";
+        ret += duration.minutes() + "m";
+        if (showSeconds)
+            ret += " " + duration.seconds() + "s";
     }
     return ret;
 }
@@ -411,13 +414,13 @@ function removeEntry(entries: Entry[], toRemove: Entry): boolean {
 function setCountdownValues(tracker: Tracker, current: HTMLElement, total: HTMLElement, totalToday: HTMLElement, currentDiv: HTMLDivElement, settings: SimpleTimeTrackerSettings): void {
     let running = getRunningEntry(tracker.entries);
     if (running && !running.endTime) {
-        current.setText(formatDuration(getDuration(running), settings));
+        current.setText(formatDuration(getDuration(running), settings, true));
         currentDiv.hidden = false;
     } else {
         currentDiv.hidden = true;
     }
-    total.setText(formatDuration(getTotalDuration(tracker.entries), settings));
-    totalToday?.setText(formatDuration(getTotalDurationToday(tracker.entries), settings));
+    total.setText(formatDuration(getTotalDuration(tracker.entries), settings, true));
+    totalToday?.setText(formatDuration(getTotalDurationToday(tracker.entries), settings, true));
 }
 
 function formatEditableTimestamp(timestamp: string, settings: SimpleTimeTrackerSettings): string {

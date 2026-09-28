@@ -1,5 +1,8 @@
 .simple-time-tracker-container {
-    overflow-x: scroll;
+    display: block;
+    width: 100%;
+    overflow-x: auto;
+    text-align: center;
 }
 
 .simple-time-tracker-settings-image {
@@ -53,7 +56,9 @@
 }
 
 .simple-time-tracker-table {
-    width: 100%;
+    display: inline-table;
+    text-align: left;
+    width: calc(315px + 25vw) !important;
     margin-top: 20px;
     table-layout: fixed;
 }
