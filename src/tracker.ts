@@ -487,17 +487,18 @@ function addEditableTableRow(app: App, tracker: Tracker, entry: Entry, table: HT
     let row = table.createEl("tr");
 
     let nameField = new EditableField(row, indent, entry.name);
-    if (indent === 0) {
-        let handle = createEl("span", { cls: "simple-time-tracker-drag-handle" });
-        setIcon(handle, "grip-vertical");
-        nameField.label.prepend(handle);
-    }
     let startField = new EditableTimestampField(row, (entry.startTime), settings);
     let endField = new EditableTimestampField(row, (entry.endTime), settings);
 
     row.createEl("td", { text: entry.endTime || entry.subEntries ? formatDuration(getDuration(entry), settings) : "" });
 
     renderNameAsMarkdown(app, nameField.label, getFile, component);
+
+    if (indent === 0) {
+        let handle = createEl("span", { cls: "simple-time-tracker-drag-handle" });
+        setIcon(handle, "grip-vertical");
+        nameField.label.prepend(handle);
+    }
 
     let expandButton = new ButtonComponent(nameField.label)
         .setClass("clickable-icon")
