@@ -388,6 +388,10 @@ function startNewEntry(tracker: Tracker, name: string): void {
 function endRunningEntry(tracker: Tracker): void {
     let entry = getRunningEntry(tracker.entries);
     entry.endTime = moment().toISOString();
+    if (moment(entry.endTime).diff(moment(entry.startTime), "seconds") < 60) {
+        entry.startTime = null;
+        entry.endTime = null;
+    }
 }
 
 function removeEntry(entries: Entry[], toRemove: Entry): boolean {
@@ -555,11 +559,26 @@ function addEditableTableRow(app: App, tracker: Tracker, entry: Entry, table: HT
         entry.name = nameField.endEdit();
         expandButton.buttonEl.style.display = null;
         startField.endEdit();
-        entry.startTime = startField.getTimestamp();
+
+        let prevStart = entry.startTime;
+        let newStart = startField.getTimestamp();
+        entry.startTime = newStart;
+
         if (!entryRunning) {
             endField.endEdit();
-            entry.endTime = endField.getTimestamp();
+            let prevEnd = entry.endTime;
+            let newEnd = endField.getTimestamp();
+            entry.endTime = newEnd;
+
+            let idx = tracker.entries.indexOf(entry);
+            if (!prevEnd && newEnd && idx >= 0 && idx < tracker.entries.length - 1 && !tracker.entries[idx + 1].startTime)
+                tracker.entries[idx + 1].startTime = newEnd;
         }
+
+        let idx = tracker.entries.indexOf(entry);
+        if (!prevStart && newStart && idx > 0 && !tracker.entries[idx - 1].endTime)
+            tracker.entries[idx - 1].endTime = newStart;
+
         await saveTracker(app, tracker, getFile(), getSectionInfo());
         editButton.setIcon("lucide-pencil");
         renderNameAsMarkdown(app, nameField.label, getFile, component);
