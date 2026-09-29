@@ -391,6 +391,10 @@ function endRunningEntry(tracker: Tracker): void {
     if (moment(entry.endTime).diff(moment(entry.startTime), "seconds") < 60) {
         entry.startTime = null;
         entry.endTime = null;
+    } else {
+        let idx = tracker.entries.indexOf(entry);
+        if (idx >= 0 && idx < tracker.entries.length - 1 && !tracker.entries[idx + 1].startTime)
+            tracker.entries[idx + 1].startTime = entry.endTime;
     }
 }
 
