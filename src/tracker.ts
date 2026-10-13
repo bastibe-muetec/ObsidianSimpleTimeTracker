@@ -569,18 +569,14 @@ function addEditableTableRow(app: App, tracker: Tracker, entry: Entry, table: HT
         let newStart = startField.getTimestamp();
         entry.startTime = newStart;
 
-        if (!entryRunning) {
-            endField.endEdit();
-            let prevEnd = entry.endTime;
-            let newEnd = endField.getTimestamp();
-            entry.endTime = newEnd;
-
-            let idx = tracker.entries.indexOf(entry);
-            if (!prevEnd && newEnd && idx >= 0 && idx < tracker.entries.length - 1 && !tracker.entries[idx + 1].startTime)
-                tracker.entries[idx + 1].startTime = newEnd;
-        }
+        endField.endEdit();
+        let prevEnd = entry.endTime;
+        let newEnd = endField.getTimestamp();
+        entry.endTime = newEnd;
 
         let idx = tracker.entries.indexOf(entry);
+        if (!prevEnd && newEnd && idx >= 0 && idx < tracker.entries.length - 1 && !tracker.entries[idx + 1].startTime)
+            tracker.entries[idx + 1].startTime = newEnd;
         if (!prevStart && newStart && idx > 0 && !tracker.entries[idx - 1].endTime)
             tracker.entries[idx - 1].endTime = newStart;
 
@@ -595,8 +591,7 @@ function addEditableTableRow(app: App, tracker: Tracker, entry: Entry, table: HT
         // only allow editing start and end times if we don't have sub entries
         if (!entry.subEntries) {
             startField.beginEdit(entry.startTime);
-            if (!entryRunning)
-                endField.beginEdit(entry.endTime);
+            endField.beginEdit(entry.endTime);
         }
         editButton.setIcon("lucide-check");
 
@@ -608,9 +603,7 @@ function addEditableTableRow(app: App, tracker: Tracker, entry: Entry, table: HT
         nameField.onCancel = startField.onCancel = endField.onCancel = () => {
             nameField.endEdit();
             startField.endEdit();
-            if (!entryRunning) {
-                endField.endEdit();
-            }
+            endField.endEdit();
             expandButton.buttonEl.style.display = null;
             editButton.setIcon("lucide-pencil");
         };
