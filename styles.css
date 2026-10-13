@@ -88,14 +88,24 @@
     box-sizing: border-box;
 }
 
-.simple-time-tracker-table input.simple-time-tracker-timestamp-input:not(:focus) {
+.simple-time-tracker-table input.simple-time-tracker-inline-input:not(:focus) {
     border-color: transparent;
     background: transparent;
     box-shadow: none;
 }
 
-.simple-time-tracker-table tr:hover input.simple-time-tracker-timestamp-input:not(:focus) {
+.simple-time-tracker-table tr:hover input.simple-time-tracker-inline-input:not(:focus) {
     border-color: var(--background-modifier-border);
+}
+
+.simple-time-tracker-name-cell {
+    display: flex;
+    align-items: center;
+}
+
+.simple-time-tracker-name-cell .simple-time-tracker-input {
+    flex: 1;
+    min-width: 0;
 }
 
 .simple-time-tracker-table-buttons {

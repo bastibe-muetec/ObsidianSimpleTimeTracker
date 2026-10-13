@@ -1,4 +1,4 @@
-import {moment, MarkdownSectionInformation, ButtonComponent, TextComponent, TFile, MarkdownRenderer, Component, MarkdownRenderChild, App, setIcon} from "obsidian";
+import {moment, MarkdownSectionInformation, ButtonComponent, TextComponent, TFile, MarkdownRenderChild, App, setIcon} from "obsidian";
 import {SimpleTimeTrackerSettings} from "./settings";
 import {ConfirmModal} from "./confirm-modal";
 
@@ -144,9 +144,12 @@ export function displayTracker(app: App, tracker: Tracker, element: HTMLElement,
         let dragSourceIndex: number | null = null;
 
         for (let i = 0; i < displayed.length; i++) {
-            let row = addEditableTableRow(app, tracker, displayed[i], table, newSegmentNameBox, running, getFile, getSectionInfo, settings, 0, component);
+            let row = addEditableTableRow(app, tracker, displayed[i], table, newSegmentNameBox, running, getFile, getSectionInfo, settings, 0);
             row.setAttribute("data-display-index", String(i));
-            row.draggable = true;
+            // only the grip starts a drag, so text in the inputs stays selectable
+            let handle = row.querySelector(".simple-time-tracker-drag-handle");
+            handle.addEventListener("mousedown", () => row.draggable = true);
+            handle.addEventListener("mouseup", () => row.draggable = false);
 
             row.addEventListener("dragstart", (e) => {
                 dragSourceIndex = i;
@@ -154,6 +157,7 @@ export function displayTracker(app: App, tracker: Tracker, element: HTMLElement,
                 e.dataTransfer.effectAllowed = "move";
             });
             row.addEventListener("dragend", () => {
+                row.draggable = false;
                 row.removeClass("simple-time-tracker-row-dragging");
                 table.querySelectorAll(".simple-time-tracker-row-drop-before, .simple-time-tracker-row-drop-after")
                     .forEach(el => {
@@ -486,25 +490,47 @@ function createTableSection(entry: Entry, settings: SimpleTimeTrackerSettings, i
     return ret;
 }
 
-function addEditableTableRow(app: App, tracker: Tracker, entry: Entry, table: HTMLTableElement, newSegmentNameBox: TextComponent, trackerRunning: boolean, getFile: GetFile, getSectionInfo: () => MarkdownSectionInformation, settings: SimpleTimeTrackerSettings, indent: number, component: MarkdownRenderChild): HTMLTableRowElement {
+function addEditableTableRow(app: App, tracker: Tracker, entry: Entry, table: HTMLTableElement, newSegmentNameBox: TextComponent, trackerRunning: boolean, getFile: GetFile, getSectionInfo: () => MarkdownSectionInformation, settings: SimpleTimeTrackerSettings, indent: number): HTMLTableRowElement {
     let entryRunning = getRunningEntry(tracker.entries) == entry;
     let row = table.createEl("tr");
 
-    let nameField = new EditableField(row, indent, entry.name);
-    let startField = new EditableTimestampField(row, (entry.startTime), settings);
-    let endField = new EditableTimestampField(row, (entry.endTime), settings);
+    let nameCell = row.createEl("td").createDiv({ cls: "simple-time-tracker-name-cell" });
+    if (indent === 0) {
+        let handle = nameCell.createSpan({ cls: "simple-time-tracker-drag-handle" });
+        setIcon(handle, "grip-vertical");
+    }
+    let nameInput = createInlineInput(nameCell, entry.name, entry.name, async name => {
+        entry.name = name;
+        await saveTracker(app, tracker, getFile(), getSectionInfo());
+    });
+    nameInput.style.marginLeft = `${indent}em`;
+
+    let startCell = row.createEl("td");
+    let endCell = row.createEl("td");
+    if (entry.subEntries) {
+        startCell.setText(entry.startTime ? formatTimestamp(entry.startTime, settings) : "");
+        endCell.setText(entry.endTime ? formatTimestamp(entry.endTime, settings) : "");
+    } else {
+        let idx = tracker.entries.indexOf(entry);
+        createInlineTimestampInput(startCell, entry.startTime, settings, async newStart => {
+            let prevStart = entry.startTime;
+            entry.startTime = newStart;
+            if (!prevStart && newStart && idx > 0 && !tracker.entries[idx - 1].endTime)
+                tracker.entries[idx - 1].endTime = newStart;
+            await saveTracker(app, tracker, getFile(), getSectionInfo());
+        });
+        createInlineTimestampInput(endCell, entry.endTime, settings, async newEnd => {
+            let prevEnd = entry.endTime;
+            entry.endTime = newEnd;
+            if (!prevEnd && newEnd && idx >= 0 && idx < tracker.entries.length - 1 && !tracker.entries[idx + 1].startTime)
+                tracker.entries[idx + 1].startTime = newEnd;
+            await saveTracker(app, tracker, getFile(), getSectionInfo());
+        });
+    }
 
     row.createEl("td", { text: entry.endTime || entry.subEntries ? formatDuration(getDuration(entry), settings) : "" });
 
-    renderNameAsMarkdown(app, nameField.label, getFile, component);
-
-    if (indent === 0) {
-        let handle = createEl("span", { cls: "simple-time-tracker-drag-handle" });
-        setIcon(handle, "grip-vertical");
-        nameField.label.prepend(handle);
-    }
-
-    let expandButton = new ButtonComponent(nameField.label)
+    let expandButton = new ButtonComponent(nameCell)
         .setClass("clickable-icon")
         .setClass("simple-time-tracker-expand-button")
         .setIcon(`chevron-${entry.collapsed ? "left" : "down"}`)
@@ -537,71 +563,6 @@ function addEditableTableRow(app: App, tracker: Tracker, entry: Entry, table: HT
             }
             await saveTracker(app, tracker, getFile(), getSectionInfo());
         });
-    let editButton = new ButtonComponent(entryButtons)
-        .setClass("clickable-icon")
-        .setTooltip("Edit")
-        .setIcon("lucide-pencil")
-        .onClick(async () => {
-            await handleEdit();
-        });
-
-    // Add double-click to edit functionality
-    nameField.label.addEventListener("dblclick", async () => {
-        if (!nameField.editing()) {
-            await handleEdit();
-        }
-    });
-
-    async function handleEdit() {
-        if (nameField.editing()) {
-            await saveChanges();
-        } else {
-            startEditing();
-        }
-    }
-
-    async function saveChanges() {
-        entry.name = nameField.endEdit();
-        expandButton.buttonEl.style.display = null;
-        await saveTracker(app, tracker, getFile(), getSectionInfo());
-        editButton.setIcon("lucide-pencil");
-        renderNameAsMarkdown(app, nameField.label, getFile, component);
-    }
-
-    function startEditing() {
-        nameField.beginEdit(entry.name, true);
-        expandButton.buttonEl.style.display = "none";
-        editButton.setIcon("lucide-check");
-
-        nameField.onSave = async () => {
-            await saveChanges();
-        };
-
-        nameField.onCancel = () => {
-            nameField.endEdit();
-            expandButton.buttonEl.style.display = null;
-            editButton.setIcon("lucide-pencil");
-        };
-    }
-
-    if (!entry.subEntries) {
-        let idx = tracker.entries.indexOf(entry);
-        startField.makeAlwaysEditable(async newStart => {
-            let prevStart = entry.startTime;
-            entry.startTime = newStart;
-            if (!prevStart && newStart && idx > 0 && !tracker.entries[idx - 1].endTime)
-                tracker.entries[idx - 1].endTime = newStart;
-            await saveTracker(app, tracker, getFile(), getSectionInfo());
-        });
-        endField.makeAlwaysEditable(async newEnd => {
-            let prevEnd = entry.endTime;
-            entry.endTime = newEnd;
-            if (!prevEnd && newEnd && idx >= 0 && idx < tracker.entries.length - 1 && !tracker.entries[idx + 1].startTime)
-                tracker.entries[idx + 1].startTime = newEnd;
-            await saveTracker(app, tracker, getFile(), getSectionInfo());
-        });
-    }
-
     new ButtonComponent(entryButtons)
         .setClass("clickable-icon")
         .setTooltip("Remove")
@@ -621,7 +582,7 @@ function addEditableTableRow(app: App, tracker: Tracker, entry: Entry, table: HT
 
     if (entry.subEntries && !entry.collapsed) {
         for (let sub of orderedEntries(entry.subEntries, settings))
-            addEditableTableRow(app, tracker, sub, table, newSegmentNameBox, trackerRunning, getFile, getSectionInfo, settings, indent + 1, component);
+            addEditableTableRow(app, tracker, sub, table, newSegmentNameBox, trackerRunning, getFile, getSectionInfo, settings, indent + 1);
     }
 
     return row;
@@ -634,97 +595,34 @@ function showConfirm(app: App, message: string): Promise<boolean> {
     });
 }
 
-function renderNameAsMarkdown(app: App, label: HTMLSpanElement, getFile: GetFile, component: Component): void {
-    // we don't have to wait here since async code only occurs when a file needs to be loaded (like a linked image)
-    void MarkdownRenderer.render(app, label.innerHTML, label, getFile(), component);
-    // rendering wraps it in a paragraph
-    let p = label.querySelector("p");
-    label.replaceChildren(...Array.from(p.childNodes));
-}
-
-
-class EditableField {
-    cell: HTMLTableCellElement;
-    label: HTMLSpanElement;
-    box: TextComponent;
-    onSave?: () => void;
-    onCancel?: () => void;
-
-    constructor(row: HTMLTableRowElement, indent: number, value: string) {
-        this.cell = row.createEl("td");
-        this.label = this.cell.createEl("span", { text: value });
-        this.label.style.marginLeft = `${indent}em`;
-        this.box = new TextComponent(this.cell).setValue(value);
-        this.box.inputEl.addClass("simple-time-tracker-input");
-        this.box.inputEl.hide();
-        this.box.inputEl.addEventListener("keydown", (e: KeyboardEvent) => {
-            // Save with Ctrl/Cmd + Enter
-            if (e.key === "Enter") {
-                e.preventDefault();
-                this.onSave?.();
-            }
-            // Cancel with Escape
-            if (e.key === "Escape") {
-                e.preventDefault();
-                this.onCancel?.();
-            }
-        });
-    }
-
-    editing(): boolean {
-        return this.label.hidden;
-    }
-
-    beginEdit(value: string, focus = false): void {
-        this.label.hidden = true;
-        this.box.setValue(value);
-        this.box.inputEl.show();
-        if (focus)
-            this.box.inputEl.focus();
-    }
-
-    endEdit(): string {
-        const value = this.box.getValue();
-        this.label.setText(value);
-        this.box.inputEl.hide();
-        this.label.hidden = false;
-        return value;
-    }
-}
-
-class EditableTimestampField extends EditableField {
-    settings: SimpleTimeTrackerSettings;
-    value: string;
-
-    constructor(row: HTMLTableRowElement, value: string, settings: SimpleTimeTrackerSettings) {
-        super(row, 0, value ? formatTimestamp(value, settings) : "");
-        this.settings = settings;
-        this.value = value;
-    }
-
-    makeAlwaysEditable(onCommit: (timestamp: string) => Promise<void>): void {
-        let input = this.box.inputEl;
-        let display = this.value ? formatTimestamp(this.value, this.settings) : "";
-        let editable = this.value ? formatEditableTimestamp(this.value, this.settings) : "";
-        this.label.hidden = true;
-        input.addClass("simple-time-tracker-timestamp-input");
-        input.show();
-        this.box.setValue(display);
-
-        input.addEventListener("focus", () => this.box.setValue(editable));
-        input.addEventListener("blur", async () => {
-            let current = this.box.getValue();
-            if (current === editable) {
-                this.box.setValue(display);
-                return;
-            }
-            // only commit the changed field: re-parsing a date-less format would move it to today
-            await onCommit(current ? unformatEditableTimestamp(current, this.settings) : null);
-        });
-        this.onSave = () => input.blur();
-        this.onCancel = () => {
-            this.box.setValue(editable);
+// commits only when the value actually changed, so an untouched field is never re-parsed
+function createInlineInput(parent: HTMLElement, display: string, editable: string, onCommit: (value: string) => Promise<void>): HTMLInputElement {
+    let input = new TextComponent(parent).setValue(display).inputEl;
+    input.addClass("simple-time-tracker-input", "simple-time-tracker-inline-input");
+    input.addEventListener("focus", () => input.value = editable);
+    input.addEventListener("blur", async () => {
+        if (input.value === editable) {
+            input.value = display;
+            return;
+        }
+        await onCommit(input.value);
+    });
+    input.addEventListener("keydown", (e: KeyboardEvent) => {
+        if (e.key === "Enter") {
+            e.preventDefault();
             input.blur();
-        };
-    }
+        } else if (e.key === "Escape") {
+            e.preventDefault();
+            input.value = editable;
+            input.blur();
+        }
+    });
+    return input;
+}
+
+function createInlineTimestampInput(parent: HTMLElement, value: string, settings: SimpleTimeTrackerSettings, onCommit: (timestamp: string) => Promise<void>): HTMLInputElement {
+    return createInlineInput(parent,
+        value ? formatTimestamp(value, settings) : "",
+        value ? formatEditableTimestamp(value, settings) : "",
+        async formatted => await onCommit(formatted ? unformatEditableTimestamp(formatted, settings) : null));
 }
