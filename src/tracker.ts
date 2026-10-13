@@ -563,23 +563,6 @@ function addEditableTableRow(app: App, tracker: Tracker, entry: Entry, table: HT
     async function saveChanges() {
         entry.name = nameField.endEdit();
         expandButton.buttonEl.style.display = null;
-        startField.endEdit();
-
-        let prevStart = entry.startTime;
-        let newStart = startField.getTimestamp();
-        entry.startTime = newStart;
-
-        endField.endEdit();
-        let prevEnd = entry.endTime;
-        let newEnd = endField.getTimestamp();
-        entry.endTime = newEnd;
-
-        let idx = tracker.entries.indexOf(entry);
-        if (!prevEnd && newEnd && idx >= 0 && idx < tracker.entries.length - 1 && !tracker.entries[idx + 1].startTime)
-            tracker.entries[idx + 1].startTime = newEnd;
-        if (!prevStart && newStart && idx > 0 && !tracker.entries[idx - 1].endTime)
-            tracker.entries[idx - 1].endTime = newStart;
-
         await saveTracker(app, tracker, getFile(), getSectionInfo());
         editButton.setIcon("lucide-pencil");
         renderNameAsMarkdown(app, nameField.label, getFile, component);
@@ -588,25 +571,35 @@ function addEditableTableRow(app: App, tracker: Tracker, entry: Entry, table: HT
     function startEditing() {
         nameField.beginEdit(entry.name, true);
         expandButton.buttonEl.style.display = "none";
-        // only allow editing start and end times if we don't have sub entries
-        if (!entry.subEntries) {
-            startField.beginEdit(entry.startTime);
-            endField.beginEdit(entry.endTime);
-        }
         editButton.setIcon("lucide-check");
 
-        // Set up save/cancel handlers for keyboard shortcuts
-        nameField.onSave = startField.onSave = endField.onSave = async () => {
+        nameField.onSave = async () => {
             await saveChanges();
         };
 
-        nameField.onCancel = startField.onCancel = endField.onCancel = () => {
+        nameField.onCancel = () => {
             nameField.endEdit();
-            startField.endEdit();
-            endField.endEdit();
             expandButton.buttonEl.style.display = null;
             editButton.setIcon("lucide-pencil");
         };
+    }
+
+    if (!entry.subEntries) {
+        let idx = tracker.entries.indexOf(entry);
+        startField.makeAlwaysEditable(async newStart => {
+            let prevStart = entry.startTime;
+            entry.startTime = newStart;
+            if (!prevStart && newStart && idx > 0 && !tracker.entries[idx - 1].endTime)
+                tracker.entries[idx - 1].endTime = newStart;
+            await saveTracker(app, tracker, getFile(), getSectionInfo());
+        });
+        endField.makeAlwaysEditable(async newEnd => {
+            let prevEnd = entry.endTime;
+            entry.endTime = newEnd;
+            if (!prevEnd && newEnd && idx >= 0 && idx < tracker.entries.length - 1 && !tracker.entries[idx + 1].startTime)
+                tracker.entries[idx + 1].startTime = newEnd;
+            await saveTracker(app, tracker, getFile(), getSectionInfo());
+        });
     }
 
     new ButtonComponent(entryButtons)
@@ -701,34 +694,37 @@ class EditableField {
 
 class EditableTimestampField extends EditableField {
     settings: SimpleTimeTrackerSettings;
+    value: string;
 
     constructor(row: HTMLTableRowElement, value: string, settings: SimpleTimeTrackerSettings) {
         super(row, 0, value ? formatTimestamp(value, settings) : "");
         this.settings = settings;
+        this.value = value;
     }
 
-    beginEdit(value: string, focus = false): void {
-        super.beginEdit(value ? formatEditableTimestamp(value, this.settings) : "", focus);
-    }
+    makeAlwaysEditable(onCommit: (timestamp: string) => Promise<void>): void {
+        let input = this.box.inputEl;
+        let display = this.value ? formatTimestamp(this.value, this.settings) : "";
+        let editable = this.value ? formatEditableTimestamp(this.value, this.settings) : "";
+        this.label.hidden = true;
+        input.addClass("simple-time-tracker-timestamp-input");
+        input.show();
+        this.box.setValue(display);
 
-    endEdit(): string {
-        const value = this.box.getValue();
-        let displayValue = value;
-        if (value) {
-            const timestamp = unformatEditableTimestamp(value, this.settings);
-            displayValue = formatTimestamp(timestamp, this.settings);
-        }
-        this.label.setText(displayValue);
-        this.box.inputEl.hide();
-        this.label.hidden = false;
-        return value;
-    }
-
-    getTimestamp(): string {
-        if (this.box.getValue()) {
-            return unformatEditableTimestamp(this.box.getValue(), this.settings);
-        } else {
-            return null;
-        }
+        input.addEventListener("focus", () => this.box.setValue(editable));
+        input.addEventListener("blur", async () => {
+            let current = this.box.getValue();
+            if (current === editable) {
+                this.box.setValue(display);
+                return;
+            }
+            // only commit the changed field: re-parsing a date-less format would move it to today
+            await onCommit(current ? unformatEditableTimestamp(current, this.settings) : null);
+        });
+        this.onSave = () => input.blur();
+        this.onCancel = () => {
+            this.box.setValue(editable);
+            input.blur();
+        };
     }
 }

@@ -88,6 +88,16 @@
     box-sizing: border-box;
 }
 
+.simple-time-tracker-table input.simple-time-tracker-timestamp-input:not(:focus) {
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+}
+
+.simple-time-tracker-table tr:hover input.simple-time-tracker-timestamp-input:not(:focus) {
+    border-color: var(--background-modifier-border);
+}
+
 .simple-time-tracker-table-buttons {
     text-align: right !important;
     white-space: nowrap;
