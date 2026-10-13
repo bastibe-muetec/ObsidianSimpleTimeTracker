@@ -88,6 +88,10 @@
     box-sizing: border-box;
 }
 
+.simple-time-tracker-table input.simple-time-tracker-inline-input {
+    font-size: inherit;
+}
+
 .simple-time-tracker-table input.simple-time-tracker-inline-input:not(:focus) {
     border-color: transparent;
     background: transparent;
