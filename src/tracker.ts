@@ -70,6 +70,8 @@ export async function loadAllTrackers(app: App, fileName: string): Promise<{ sec
 type GetFile = () => string;
 
 let focusSegmentNameBox = false;
+// saving re-renders the table, so remember which inline input focus moved to
+let focusInlineInputIndex: number | null = null;
 
 export function displayTracker(app: App, tracker: Tracker, element: HTMLElement, getFile: GetFile, getSectionInfo: () => MarkdownSectionInformation, settings: SimpleTimeTrackerSettings, component: MarkdownRenderChild): void {
 
@@ -200,6 +202,16 @@ export function displayTracker(app: App, tracker: Tracker, element: HTMLElement,
                 dragSourceIndex = null;
                 await saveTracker(app, tracker, getFile(), getSectionInfo());
             });
+        }
+
+        if (focusInlineInputIndex !== null) {
+            let target = table.querySelectorAll<HTMLInputElement>(".simple-time-tracker-inline-input")[focusInlineInputIndex];
+            focusInlineInputIndex = null;
+            if (target)
+                setTimeout(() => {
+                    target.focus();
+                    target.select();
+                }, 0);
         }
 
         // add copy buttons
@@ -580,6 +592,9 @@ function addEditableTableRow(app: App, tracker: Tracker, entry: Entry, table: HT
             await saveTracker(app, tracker, getFile(), getSectionInfo());
         });
 
+    // let Tab move straight between the name and time inputs
+    row.querySelectorAll("button").forEach(b => b.tabIndex = -1);
+
     if (entry.subEntries && !entry.collapsed) {
         for (let sub of orderedEntries(entry.subEntries, settings))
             addEditableTableRow(app, tracker, sub, table, newSegmentNameBox, trackerRunning, getFile, getSectionInfo, settings, indent + 1);
@@ -600,11 +615,14 @@ function createInlineInput(parent: HTMLElement, display: string, editable: strin
     let input = new TextComponent(parent).setValue(display).inputEl;
     input.addClass("simple-time-tracker-input", "simple-time-tracker-inline-input");
     input.addEventListener("focus", () => input.value = editable);
-    input.addEventListener("blur", async () => {
+    input.addEventListener("blur", async (e: FocusEvent) => {
         if (input.value === editable) {
             input.value = display;
             return;
         }
+        let siblings = Array.from(input.closest("table").querySelectorAll(".simple-time-tracker-inline-input"));
+        let next = siblings.indexOf(e.relatedTarget as Element);
+        focusInlineInputIndex = next >= 0 ? next : null;
         await onCommit(input.value);
     });
     input.addEventListener("keydown", (e: KeyboardEvent) => {

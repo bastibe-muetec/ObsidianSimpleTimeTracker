@@ -63,8 +63,8 @@
     table-layout: fixed;
 }
 
-.simple-time-tracker-table th:nth-child(2) { width: 70px; }
-.simple-time-tracker-table th:nth-child(3) { width: 70px; }
+.simple-time-tracker-table th:nth-child(2) { width: 80px; }
+.simple-time-tracker-table th:nth-child(3) { width: 80px; }
 .simple-time-tracker-table th:nth-child(4) { width: 95px; }
 .simple-time-tracker-table th:nth-child(5) { width: 80px; }
 
@@ -90,6 +90,7 @@
 
 .simple-time-tracker-table input.simple-time-tracker-inline-input {
     font-size: inherit;
+    padding-inline: 4px;
 }
 
 .simple-time-tracker-table input.simple-time-tracker-inline-input:not(:focus) {
