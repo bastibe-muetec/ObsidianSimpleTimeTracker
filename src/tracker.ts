@@ -137,8 +137,8 @@ export function displayTracker(app: App, tracker: Tracker, element: HTMLElement,
         let table = element.createEl("table", { cls: "simple-time-tracker-table" });
         table.createEl("tr").append(
             createEl("th", { text: "Segment" }),
-            createEl("th", { text: "Start time" }),
-            createEl("th", { text: "End time" }),
+            createEl("th", { text: "Start" }),
+            createEl("th", { text: "End" }),
             createEl("th", { text: "Duration" }),
             createEl("th"));
 
