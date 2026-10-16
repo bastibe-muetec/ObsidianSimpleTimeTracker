@@ -63,8 +63,9 @@
     table-layout: fixed;
 }
 
-/* drag handle (icon + 4px margin) plus inline input padding and border */
-.simple-time-tracker-table th:nth-child(1) { text-indent: calc(var(--icon-size, 18px) + 9px); }
+/* text in inline inputs sits 5px (padding + border) right of its header; match that offset everywhere */
+.simple-time-tracker-table th:nth-child(1) { text-indent: calc(var(--icon-size, 18px) + 4px); }
+.simple-time-tracker-table td:nth-child(4) { text-indent: 5px; }
 .simple-time-tracker-table th:nth-child(2) { width: 80px; }
 .simple-time-tracker-table th:nth-child(3) { width: 80px; }
 .simple-time-tracker-table th:nth-child(4) { width: 95px; }
